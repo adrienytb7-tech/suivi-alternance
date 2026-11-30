@@ -12,6 +12,11 @@ import {
   NOVEMBER_NEW_CONTACTS,
   RawUpdateEntry,
 } from "@/lib/november-updates";
+import {
+  NOV30_EXISTING_PATCHES,
+  NOV30_NEW_APPLICATIONS,
+  NOV30_NEW_CONTACTS,
+} from "@/lib/nov30-wave";
 
 interface RawCsvEntry {
   company: string;
@@ -1169,10 +1174,16 @@ function mapStatus(csvStatus: RawCsvEntry["csvStatus"]): ApplicationStatus {
 }
 
 const MERGED_ENTRIES: RawUpdateEntry[] = [
-  ...NOVEMBER_NEW_APPLICATIONS,
+  ...NOV30_NEW_APPLICATIONS,
+  ...NOVEMBER_NEW_APPLICATIONS.map((entry) => {
+    const patch30 = NOV30_EXISTING_PATCHES[entry.company];
+    return patch30 ? { ...entry, ...patch30 } : entry;
+  }),
   ...RAW_ENTRIES.map((entry) => {
     const patch = NOVEMBER_EXISTING_PATCHES[entry.company];
-    return patch ? { ...entry, ...patch } : entry;
+    const patched = patch ? { ...entry, ...patch } : entry;
+    const patch30 = NOV30_EXISTING_PATCHES[entry.company];
+    return patch30 ? { ...patched, ...patch30 } : patched;
   }),
 ];
 
@@ -1349,4 +1360,5 @@ export const INITIAL_NETWORK_CONTACTS: NetworkContact[] = [
     applicationId: "app-75",
   },
   ...NOVEMBER_NEW_CONTACTS,
+  ...NOV30_NEW_CONTACTS,
 ];
