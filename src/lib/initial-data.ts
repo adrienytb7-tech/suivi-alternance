@@ -6,6 +6,12 @@ import {
   PriorityLevel,
   TimelineEvent,
 } from "@/types/application";
+import {
+  NOVEMBER_EXISTING_PATCHES,
+  NOVEMBER_NEW_APPLICATIONS,
+  NOVEMBER_NEW_CONTACTS,
+  RawUpdateEntry,
+} from "@/lib/november-updates";
 
 interface RawCsvEntry {
   company: string;
@@ -1162,7 +1168,15 @@ function mapStatus(csvStatus: RawCsvEntry["csvStatus"]): ApplicationStatus {
   }
 }
 
-export const INITIAL_APPLICATIONS: AlternanceApplication[] = RAW_ENTRIES.map(
+const MERGED_ENTRIES: RawUpdateEntry[] = [
+  ...NOVEMBER_NEW_APPLICATIONS,
+  ...RAW_ENTRIES.map((entry) => {
+    const patch = NOVEMBER_EXISTING_PATCHES[entry.company];
+    return patch ? { ...entry, ...patch } : entry;
+  }),
+];
+
+export const INITIAL_APPLICATIONS: AlternanceApplication[] = MERGED_ENTRIES.map(
   (entry, index) => {
     const lastIso = parseFrDateToIso(entry.lastContactFr);
     const appliedIso = entry.initialAppliedIso || lastIso;
@@ -1189,7 +1203,7 @@ export const INITIAL_APPLICATIONS: AlternanceApplication[] = RAW_ENTRIES.map(
         date: entry.followUpDateIso,
         type: "relance",
         title: "Relance effectuée",
-        content: `Relance envoyée le ${entry.lastContactFr}.`,
+        content: `Relance envoyée le ${entry.followUpDateIso.split("-").reverse().join("/")}.`,
       });
     }
 
@@ -1214,17 +1228,18 @@ export const INITIAL_APPLICATIONS: AlternanceApplication[] = RAW_ENTRIES.map(
       source: mapSource(entry.channel),
       channelDetail: entry.channel,
       jobUrl: entry.link || undefined,
-      contractType: "Apprentissage",
-      rhythm: entry.rhythm || "Alternance Systèmes, Réseaux & Cyber",
+      contractType: "Apprentissage" as const,
+      rhythm: entry.rhythm || "3 sem. entreprise / 1 sem. école",
       appliedDate: lastIso,
       followUpDate: entry.followUpDateIso,
       contact: {
         name: entry.contactName,
         role: entry.contactRole,
         email: entry.contactEmail,
+        phone: entry.contactPhone,
       },
       documents: {
-        cvVersion: "CV_Adrien_Bechu_SysReseaux_Cyber_2026.pdf",
+        cvVersion: "CV_Adrien_BECHU_SUP_DE_VINCI.pdf",
         coverLetter: true,
       },
       notes: entry.notes,
@@ -1233,7 +1248,7 @@ export const INITIAL_APPLICATIONS: AlternanceApplication[] = RAW_ENTRIES.map(
       updatedAt: lastIso,
     };
   }
-);
+).sort((a, b) => b.appliedDate.localeCompare(a.appliedDate));
 
 export const INITIAL_NETWORK_CONTACTS: NetworkContact[] = [
   {
@@ -1333,4 +1348,5 @@ export const INITIAL_NETWORK_CONTACTS: NetworkContact[] = [
     lastContactDate: "2026-10-28",
     applicationId: "app-75",
   },
+  ...NOVEMBER_NEW_CONTACTS,
 ];

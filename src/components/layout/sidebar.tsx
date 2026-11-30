@@ -100,7 +100,7 @@ function SidebarInner() {
   const handleReset = async () => {
     if (
       window.confirm(
-        "Réinitialiser les données avec la base complète d'Adrien Bechu (81 candidatures mises à jour au 03/11/2026) ?"
+        "Réinitialiser les données avec la base complète d'Adrien Bechu (mise à jour Gmail au 30/11/2026) ?"
       )
     ) {
       await resetToDemoData();
@@ -225,7 +225,7 @@ function SidebarInner() {
             className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
           >
             <RotateCcw className="w-4 h-4" />
-            Restaurer base du 03/11/2026
+            Restaurer base du 30/11/2026
           </button>
         </div>
       </div>

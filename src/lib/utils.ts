@@ -8,10 +8,10 @@ export function cn(...inputs: ClassValue[]) {
 }
 
 /**
- * Date de référence de la session de suivi d'Adrien (03/11/2026) ou date courante
+ * Date de référence courante
  */
 export function getReferenceToday(): Date {
-  return new Date("2026-11-03T12:00:00");
+  return new Date();
 }
 
 export function formatDateFr(dateStr?: string): string {
