@@ -28,7 +28,7 @@ export interface ApplicationStorageRepository {
   resetToDefault(): Promise<AlternanceApplication[]>;
 }
 
-const STORAGE_KEY = "adrien_alternance_applications_v3_20261130_13h";
+const STORAGE_KEY = "adrien_alternance_applications_v4_20261201";
 
 export class LocalStorageApplicationRepository
   implements ApplicationStorageRepository
