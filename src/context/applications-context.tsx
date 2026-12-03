@@ -20,7 +20,7 @@ import {
   INITIAL_NETWORK_CONTACTS,
 } from "@/lib/initial-data";
 
-const CONTACTS_STORAGE_KEY = "adrien_alternance_contacts_v4_20261201";
+const CONTACTS_STORAGE_KEY = "adrien_alternance_contacts_v5_20261203";
 
 interface ApplicationsContextValue {
   applications: AlternanceApplication[];

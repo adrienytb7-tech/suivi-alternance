@@ -22,6 +22,11 @@ import {
   DEC1_NEW_APPLICATIONS,
   DEC1_NEW_CONTACTS,
 } from "@/lib/dec1-wave";
+import {
+  DEC3_EXISTING_PATCHES,
+  DEC3_NEW_APPLICATIONS,
+  DEC3_NEW_CONTACTS,
+} from "@/lib/dec3-wave";
 
 interface RawCsvEntry {
   company: string;
@@ -1178,23 +1183,29 @@ function mapStatus(csvStatus: RawCsvEntry["csvStatus"]): ApplicationStatus {
   }
 }
 
-const applyDec1 = (entry: RawUpdateEntry): RawUpdateEntry => {
-  const patch = DEC1_EXISTING_PATCHES[entry.company];
-  return patch ? { ...entry, ...patch } : entry;
+const applyLatest = (entry: RawUpdateEntry): RawUpdateEntry => {
+  const patch1 = DEC1_EXISTING_PATCHES[entry.company];
+  const afterDec1 = patch1 ? { ...entry, ...patch1 } : entry;
+  const patch3 = DEC3_EXISTING_PATCHES[afterDec1.company];
+  return patch3 ? { ...afterDec1, ...patch3 } : afterDec1;
 };
 
 const MERGED_ENTRIES: RawUpdateEntry[] = [
-  ...DEC1_NEW_APPLICATIONS,
-  ...NOV30_NEW_APPLICATIONS.map(applyDec1),
+  ...DEC3_NEW_APPLICATIONS,
+  ...DEC1_NEW_APPLICATIONS.map((entry) => {
+    const patch3 = DEC3_EXISTING_PATCHES[entry.company];
+    return patch3 ? { ...entry, ...patch3 } : entry;
+  }),
+  ...NOV30_NEW_APPLICATIONS.map(applyLatest),
   ...NOVEMBER_NEW_APPLICATIONS.map((entry) => {
     const patch30 = NOV30_EXISTING_PATCHES[entry.company];
-    return applyDec1(patch30 ? { ...entry, ...patch30 } : entry);
+    return applyLatest(patch30 ? { ...entry, ...patch30 } : entry);
   }),
   ...RAW_ENTRIES.map((entry) => {
     const patch = NOVEMBER_EXISTING_PATCHES[entry.company];
     const patched = patch ? { ...entry, ...patch } : entry;
     const patch30 = NOV30_EXISTING_PATCHES[entry.company];
-    return applyDec1(patch30 ? { ...patched, ...patch30 } : patched);
+    return applyLatest(patch30 ? { ...patched, ...patch30 } : patched);
   }),
 ];
 
@@ -1373,4 +1384,5 @@ export const INITIAL_NETWORK_CONTACTS: NetworkContact[] = [
   ...NOVEMBER_NEW_CONTACTS,
   ...NOV30_NEW_CONTACTS,
   ...DEC1_NEW_CONTACTS,
+  ...DEC3_NEW_CONTACTS,
 ];
