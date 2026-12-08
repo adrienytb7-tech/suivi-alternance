@@ -32,6 +32,12 @@ import {
   DEC7_NEW_APPLICATIONS,
   DEC7_NEW_CONTACTS,
 } from "@/lib/dec7-wave";
+import {
+  DEC8_DATE_OVERRIDES,
+  DEC8_EXISTING_PATCHES,
+  DEC8_NEW_APPLICATIONS,
+  DEC8_NEW_CONTACTS,
+} from "@/lib/dec8-wave";
 
 interface RawCsvEntry {
   company: string;
@@ -1188,9 +1194,29 @@ function mapStatus(csvStatus: RawCsvEntry["csvStatus"]): ApplicationStatus {
   }
 }
 
+function ensureWeekdayIso(iso: string): string {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso;
+  const d = new Date(`${iso}T12:00:00Z`);
+  const day = d.getUTCDay();
+  if (day === 6) d.setUTCDate(d.getUTCDate() - 1); // Samedi -> Vendredi
+  else if (day === 0) d.setUTCDate(d.getUTCDate() - 2); // Dimanche -> Vendredi
+  return d.toISOString().slice(0, 10);
+}
+
+const applyDec8 = (entry: RawUpdateEntry): RawUpdateEntry => {
+  const patch8 = DEC8_EXISTING_PATCHES[entry.company];
+  if (!patch8) return entry;
+  const prevApplied = entry.initialAppliedIso || parseFrDateToIso(entry.lastContactFr);
+  return {
+    ...entry,
+    ...patch8,
+    initialAppliedIso: patch8.initialAppliedIso || prevApplied,
+  };
+};
+
 const applyDec7 = (entry: RawUpdateEntry): RawUpdateEntry => {
   const patch7 = DEC7_EXISTING_PATCHES[entry.company];
-  return patch7 ? { ...entry, ...patch7 } : entry;
+  return applyDec8(patch7 ? { ...entry, ...patch7 } : entry);
 };
 
 const applyLatest = (entry: RawUpdateEntry): RawUpdateEntry => {
@@ -1202,7 +1228,8 @@ const applyLatest = (entry: RawUpdateEntry): RawUpdateEntry => {
 };
 
 const MERGED_ENTRIES: RawUpdateEntry[] = [
-  ...DEC7_NEW_APPLICATIONS,
+  ...DEC8_NEW_APPLICATIONS,
+  ...DEC7_NEW_APPLICATIONS.map(applyDec8),
   ...DEC3_NEW_APPLICATIONS.map(applyDec7),
   ...DEC1_NEW_APPLICATIONS.map((entry) => {
     const patch3 = DEC3_EXISTING_PATCHES[entry.company];
@@ -1223,11 +1250,25 @@ const MERGED_ENTRIES: RawUpdateEntry[] = [
 
 export const INITIAL_APPLICATIONS: AlternanceApplication[] = MERGED_ENTRIES.map(
   (entry, index) => {
-    const lastIso = parseFrDateToIso(entry.lastContactFr);
-    const appliedIso = entry.initialAppliedIso || lastIso;
+    const rawLastIso = parseFrDateToIso(entry.lastContactFr);
+    const rawAppliedIso = entry.initialAppliedIso || rawLastIso;
+    const override = DEC8_DATE_OVERRIDES[entry.company];
+    const appliedIso = ensureWeekdayIso(override ? override.appliedDate : rawAppliedIso);
+    const lastIso = ensureWeekdayIso(override ? override.updatedAt : rawLastIso);
+    const followUpIso = (override?.followUpDate ?? entry.followUpDateIso)
+      ? ensureWeekdayIso((override?.followUpDate ?? entry.followUpDateIso) as string)
+      : undefined;
     const status = mapStatus(entry.csvStatus);
     const priority: PriorityLevel = entry.priorityLabel === "Haute" ? 3 : 2;
     const id = `app-${index + 1}`;
+
+    let notesText = entry.notes;
+    if (override && rawAppliedIso === "2026-12-07" && appliedIso !== "2026-12-07") {
+      const frNew = appliedIso.split("-").reverse().join("/");
+      notesText = notesText
+        .replace("envoyée avec CV le 07/12/2026", `envoyée avec CV le ${frNew}`)
+        .replace("envoyée le 07/12/2026", `envoyée le ${frNew}`);
+    }
 
     const timeline: TimelineEvent[] = [
       {
@@ -1238,17 +1279,17 @@ export const INITIAL_APPLICATIONS: AlternanceApplication[] = MERGED_ENTRIES.map(
           status === "A_POSTULER"
             ? "Piste identifiée / À postuler"
             : `Candidature transmise (${entry.channel})`,
-        content: entry.notes,
+        content: notesText,
       },
     ];
 
-    if (entry.followUpDateIso) {
+    if (followUpIso) {
       timeline.push({
         id: `${id}-ev-2`,
-        date: entry.followUpDateIso,
+        date: followUpIso,
         type: "relance",
         title: "Relance effectuée",
-        content: `Relance envoyée le ${entry.followUpDateIso.split("-").reverse().join("/")}.`,
+        content: `Relance envoyée le ${followUpIso.split("-").reverse().join("/")}.`,
       });
     }
 
@@ -1258,7 +1299,7 @@ export const INITIAL_APPLICATIONS: AlternanceApplication[] = MERGED_ENTRIES.map(
         date: lastIso,
         type: "retour",
         title: "Retour négatif reçu",
-        content: entry.notes,
+        content: notesText,
       });
     }
 
@@ -1275,8 +1316,8 @@ export const INITIAL_APPLICATIONS: AlternanceApplication[] = MERGED_ENTRIES.map(
       jobUrl: entry.link || undefined,
       contractType: "Apprentissage" as const,
       rhythm: entry.rhythm || "3 sem. entreprise / 1 sem. école",
-      appliedDate: lastIso,
-      followUpDate: entry.followUpDateIso,
+      appliedDate: appliedIso,
+      followUpDate: followUpIso,
       contact: {
         name: entry.contactName,
         role: entry.contactRole,
@@ -1287,7 +1328,7 @@ export const INITIAL_APPLICATIONS: AlternanceApplication[] = MERGED_ENTRIES.map(
         cvVersion: "CV_Adrien_BECHU_SUP_DE_VINCI.pdf",
         coverLetter: true,
       },
-      notes: entry.notes,
+      notes: notesText,
       timeline,
       createdAt: appliedIso,
       updatedAt: lastIso,
@@ -1398,4 +1439,5 @@ export const INITIAL_NETWORK_CONTACTS: NetworkContact[] = [
   ...DEC1_NEW_CONTACTS,
   ...DEC3_NEW_CONTACTS,
   ...DEC7_NEW_CONTACTS,
+  ...DEC8_NEW_CONTACTS,
 ];
